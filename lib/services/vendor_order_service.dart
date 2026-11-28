@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesdhobi_ridervendor/models/vendor_order_model.dart';
+import 'package:yesdhobi_ridervendor/models/garment_tag_model.dart';
 import 'api_client.dart';
 import 'vendor_notification_service.dart';
 
@@ -385,6 +386,43 @@ class VendorOrderService {
     return await _client.post('/vendors/me/payouts', {
       if (amount != null) 'amount': amount,
     });
+  }
+
+  // ---- Garment Tagging APIs -------------------------------------------------
+
+  Future<OrderTaggingState> fetchOrderTags(String orderId) async {
+    final res = await _client.get('/vendors/me/orders/$orderId/tags');
+    return OrderTaggingState.fromJson(res);
+  }
+
+  Future<OrderTaggingState> markGarmentTag(
+    String orderId,
+    String tagRecordId, {
+    String? rackSlot,
+  }) async {
+    final res = await _client.post(
+      '/vendors/me/orders/$orderId/tags/$tagRecordId/tag',
+      {
+        if (rackSlot != null && rackSlot.trim().isNotEmpty)
+          'rackSlot': rackSlot.trim(),
+      },
+    );
+    return OrderTaggingState.fromJson(res);
+  }
+
+  Future<OrderTaggingState> markAllGarmentTags(String orderId) async {
+    final res = await _client.post('/vendors/me/orders/$orderId/tags/mark-all', {});
+    return OrderTaggingState.fromJson(res);
+  }
+
+  Future<OrderTaggingState> printGarmentTags(
+    String orderId, {
+    List<String>? tagIds,
+  }) async {
+    final res = await _client.post('/vendors/me/orders/$orderId/tags/print', {
+      if (tagIds != null && tagIds.isNotEmpty) 'tagIds': tagIds,
+    });
+    return OrderTaggingState.fromJson(res);
   }
 
   Future<void> logout() async {
