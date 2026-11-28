@@ -12,6 +12,30 @@ import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/models/order_flow_model.dart';
 import 'package:yesdhobi_ridervendor/screens/portal_selection_screen.dart';
 
+/// What this rider earns on one order from the list endpoint.
+///
+/// The server sends `payout` as both legs ({pickup, delivery}) plus `myPayout`
+/// for the asking rider. Prefer `myPayout`; otherwise pick the leg named by
+/// `myLeg`, which the orders list already carries.
+double _riderPayoutOf(Map<String, dynamic> item) {
+  final mine = item['myPayout'];
+  if (mine is num) return mine.toDouble();
+
+  final payout = item['payout'];
+  if (payout is num) return payout.toDouble();
+
+  if (payout is Map) {
+    final pickup = (payout['pickup'] as num?)?.toDouble() ?? 0;
+    final delivery = (payout['delivery'] as num?)?.toDouble() ?? 0;
+    final leg = item['myLeg']?.toString().toUpperCase();
+    if (leg == 'PICKUP') return pickup;
+    if (leg == 'DELIVERY') return delivery;
+    return pickup + delivery;
+  }
+
+  return double.tryParse('${payout ?? ''}') ?? 0;
+}
+
 class RiderDashboardScreen extends StatefulWidget {
   const RiderDashboardScreen({super.key});
 
@@ -788,13 +812,14 @@ class _RiderDashboardScreenState extends State<RiderDashboardScreen>
                   }
 
                   // Amount / Payout
-                  final rawAmt = item['payout'] ??
-                      item['pricing']?['deliveryFee'] ??
-                      item['deliveryFee'] ??
-                      item['amount'] ??
-                      item['total'] ??
-                      60;
-                  final amtText = '₹$rawAmt';
+                  //
+                  // `payout` carries BOTH legs as {pickup, delivery}, so
+                  // interpolating it printed "₹{pickup: 35.0, delivery: 35.0}"
+                  // on screen. `myPayout` is what this rider earns on this
+                  // order; `myLeg` resolves it on older builds. Falling back to
+                  // the customer's deliveryFee or a flat 60 was never this
+                  // rider's earnings either.
+                  final amtText = '₹${_riderPayoutOf(item).toStringAsFixed(2)}';
 
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16.0),

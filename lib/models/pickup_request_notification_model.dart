@@ -40,8 +40,10 @@ class PickupRequestNotificationModel {
     this.customerAvatarUrl = '',
     required this.pickupAddress,
     required this.pickupArea,
-    this.pickupLatitude = 12.9352,
-    this.pickupLongitude = 77.6245,
+    // No invented position: fromApiJson reads the real one, and the maps
+    // launcher searches by address text when it is missing.
+    this.pickupLatitude,
+    this.pickupLongitude,
     this.distanceKm = 1.8,
     this.estimatedItemsText = '8–12 items',
     this.payout = 120.0,
