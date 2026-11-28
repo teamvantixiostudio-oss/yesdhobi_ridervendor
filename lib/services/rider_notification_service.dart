@@ -97,8 +97,18 @@ class RiderNotificationService with WidgetsBindingObserver {
   void _onNotificationTapped(NotificationResponse response) {
     final actionId = response.actionId;
 
-    final request = activeIncomingRequest.value ??
-        PickupRequestNotificationModel.createDefaultSample();
+    final request = activeIncomingRequest.value;
+
+    // There is no live request in memory. This is the normal case when the app
+    // was terminated and is being relaunched by the notification tap itself.
+    //
+    // This used to fall back to PickupRequestNotificationModel.createDefaultSample(),
+    // a made-up order (Star Bright Laundry, an HSR Layout address in Bengaluru,
+    // OTP 5831). Accepting from the notification therefore tried to accept an
+    // order that does not exist, and a plain tap opened a screen full of
+    // invented details. Do nothing instead and let the app resume: the request
+    // list is refetched on startup, and a still-open offer reappears on its own.
+    if (request == null) return;
 
     if (actionId == 'decline_pickup') {
       declinePickupRequest(request);

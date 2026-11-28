@@ -50,7 +50,10 @@ class VendorOrderModel {
     this.assignedRiderName,
     this.deliveryOption = 'Standard',
     this.riderNotes,
-    this.pickupOtp = '5831',
+    // Never a plausible-looking stand-in: every OTP display falls back to
+    // this field, so a made-up code here is read out to the rider and the
+    // handoff is rejected with "Incorrect vendor OTP".
+    this.pickupOtp = '----',
     this.dropoffOtp = '',
     this.handoverOtp = '',
     this.status = 'IN_LAUNDRY',
@@ -126,7 +129,7 @@ class VendorOrderModel {
       assignedRiderName: riderName,
       dropoffOtp: dropOtp,
       handoverOtp: handOtp,
-      pickupOtp: activeOtp.isNotEmpty ? activeOtp : '5831',
+      pickupOtp: activeOtp.isNotEmpty ? activeOtp : '----',
       status: status,
       itemsList: items.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
       totalAmount: parsedAmount,

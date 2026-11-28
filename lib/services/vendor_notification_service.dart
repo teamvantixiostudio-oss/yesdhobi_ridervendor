@@ -111,6 +111,59 @@ class VendorNotificationService with WidgetsBindingObserver {
     showIncomingDialogGlobally(order);
   }
 
+  /// A status change on an order this shop is already handling.
+  ///
+  /// Deliberately not the full-screen "new order" interrupt: the rider setting
+  /// off towards the shop should raise a normal heads-up notification, not take
+  /// over the screen the way an incoming order offer does.
+  ///
+  /// Nothing used to be raised here at all. Only brand-new order offers
+  /// triggered an alert, so a shop was never told that the rider had collected
+  /// the clothes and was on the way; the only way to notice was to have the app
+  /// open and watch the card change on the next refresh.
+  Future<void> notifyOrderStatusChange(
+    VendorOrderModel order,
+    String message,
+  ) async {
+    final androidDetails = AndroidNotificationDetails(
+      'vendor_order_updates',
+      'Order Updates',
+      channelDescription:
+          'Status changes on orders this shop is already handling',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      enableVibration: true,
+      visibility: NotificationVisibility.public,
+      styleInformation: BigTextStyleInformation(
+        message,
+        contentTitle: 'Order ${order.orderId}',
+        summaryText: 'Yes Dhobi Vendor',
+      ),
+    );
+
+    final iosDetails = const DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
+
+    final notificationDetails = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    try {
+      await _localNotifications.show(
+        id: 'status-${order.rawId ?? order.orderId}'.hashCode,
+        title: 'Order ${order.orderId}',
+        body: message,
+        notificationDetails: notificationDetails,
+        payload: order.orderId,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _showNativeSystemNotification(VendorOrderModel order) async {
     final androidDetails = AndroidNotificationDetails(
       'incoming_vendor_orders',

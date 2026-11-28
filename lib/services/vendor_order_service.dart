@@ -24,6 +24,10 @@ class VendorOrderService {
   final ValueNotifier<VendorOrderModel?> incomingRequest = ValueNotifier<VendorOrderModel?>(null);
 
   Timer? _pollTimer;
+
+  /// Last status seen for each active order, so a change can be spotted
+  /// between two refreshes.
+  final Map<String, String> _lastKnownStatus = {};
   final Set<String> _seenRequestIds = <String>{};
   bool _firstFetchDone = false;
 
@@ -198,6 +202,47 @@ class VendorOrderService {
     }
   }
 
+  /// Raise a notification when an order the shop is already handling changes
+  /// status - above all when the rider has collected the clothes and is on the
+  /// way here. Only brand-new offers used to raise anything, so this transition
+  /// was silent.
+  void _flagStatusChanges() {
+    for (final o in _orders) {
+      final key = o.rawId ?? o.orderId;
+      final previous = _lastKnownStatus[key];
+      _lastKnownStatus[key] = o.status;
+      // First sighting is not a change: an order already in progress when the
+      // app opens must not fire a notification.
+      if (previous == null || previous == o.status) continue;
+      final message = _vendorStatusMessage(o.status);
+      if (message == null) continue;
+      VendorNotificationService.instance.notifyOrderStatusChange(o, message);
+    }
+
+    // Drop orders that are no longer active so the map cannot grow forever.
+    final live = _orders.map((o) => o.rawId ?? o.orderId).toSet();
+    _lastKnownStatus.removeWhere((key, _) => !live.contains(key));
+  }
+
+  /// The shop's own wording for a status, or null when the change is not one
+  /// the shop needs to be interrupted for.
+  String? _vendorStatusMessage(String status) {
+    switch (status.toUpperCase()) {
+      case 'PICKED_UP':
+        return 'The rider has collected the clothes and is on the way to your shop.';
+      case 'IN_LAUNDRY':
+        return 'The order has been dropped off at your shop.';
+      case 'OUT_FOR_DELIVERY':
+        return 'The delivery rider has collected this order from your shop.';
+      case 'DELIVERED':
+        return 'This order has been delivered to the customer.';
+      case 'CANCELLED':
+        return 'This order has been cancelled.';
+      default:
+        return null;
+    }
+  }
+
   Future<void> fetchOrders() async {
     _isLoading = true;
     try {
@@ -222,6 +267,8 @@ class VendorOrderService {
           _orders.add(VendorOrderModel.fromApiJson(it));
         }
       }
+
+      _flagStatusChanges();
 
       // Fetch completed orders
       try {
