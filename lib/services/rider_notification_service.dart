@@ -160,6 +160,16 @@ class RiderNotificationService with WidgetsBindingObserver {
     }
     _processedRequestIds.add(request.requestId);
 
+    if (activeIncomingRequest.value != null &&
+        activeIncomingRequest.value!.requestId != request.requestId &&
+        activeIncomingRequest.value!.isExpired) {
+      activeIncomingRequest.value = null;
+      if (_isDialogOpen) {
+        navigatorKey.currentState?.maybePop();
+        _isDialogOpen = false;
+      }
+    }
+
     request.status = PickupRequestStatus.offered;
     activeIncomingRequest.value = request;
 

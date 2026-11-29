@@ -70,6 +70,9 @@ class _IncomingPickupRequestDialogState
         });
         _timer?.cancel();
         RiderNotificationService.instance.expirePickupRequest(widget.request);
+        if (mounted) {
+          Navigator.of(context, rootNavigator: true).maybePop();
+        }
       }
     });
   }
