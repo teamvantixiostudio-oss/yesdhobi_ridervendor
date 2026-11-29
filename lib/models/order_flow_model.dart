@@ -110,8 +110,14 @@ class OrderFlowState {
         : (rawId.isNotEmpty ? '#YD-${rawId.length > 8 ? rawId.substring(0, 8) : rawId}' : '#YD-10001');
     final customer = json['customer'] as Map<String, dynamic>?;
     final custUser = customer?['user'] as Map<String, dynamic>?;
-    final custName = custUser?['name']?.toString() ?? json['customerName']?.toString() ?? 'Customer';
-    final custPhone = custUser?['phone']?.toString() ?? json['customerPhone']?.toString() ?? '';
+    final custName = customer?['name']?.toString() ??
+        custUser?['name']?.toString() ??
+        json['customerName']?.toString() ??
+        'Customer';
+    final custPhone = customer?['phone']?.toString() ??
+        custUser?['phone']?.toString() ??
+        json['customerPhone']?.toString() ??
+        '';
 
     final address = json['address'] as Map<String, dynamic>?;
     final custAddr = address != null
@@ -132,11 +138,30 @@ class OrderFlowState {
 
     final itemsList = (json['items'] is List) ? (json['items'] as List) : [];
     final count = itemsList.fold<int>(0, (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1));
-    final sSummary = json['serviceSummary']?.toString() ?? (itemsList.isNotEmpty ? itemsList[0]['service']?.toString() ?? 'Wash & Care' : 'Wash & Care');
+    final sSummary = json['serviceSummary']?.toString() ??
+        (itemsList.isNotEmpty
+            ? (itemsList[0]['serviceName']?.toString() ??
+                itemsList[0]['service']?.toString() ??
+                'Wash & Care')
+            : 'Wash & Care');
 
     final status = (json['status']?.toString() ?? 'ASSIGNED').toUpperCase();
-    final leg = json['myLeg']?.toString().toUpperCase() ??
-        (['READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].contains(status) ? 'DELIVERY' : 'PICKUP');
+    final myLegs = json['myLegs'] as Map<String, dynamic>?;
+    final String leg;
+    final explicitLeg = json['myLeg']?.toString().toUpperCase();
+    if (explicitLeg == 'PICKUP' || explicitLeg == 'DELIVERY') {
+      leg = explicitLeg!;
+    } else if (myLegs != null) {
+      final hasDelivery = myLegs['delivery'] == true;
+      final hasPickup = myLegs['pickup'] == true;
+      if (hasDelivery && (!hasPickup || ['READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].contains(status))) {
+        leg = 'DELIVERY';
+      } else {
+        leg = 'PICKUP';
+      }
+    } else {
+      leg = ['READY', 'OUT_FOR_DELIVERY', 'DELIVERED'].contains(status) ? 'DELIVERY' : 'PICKUP';
+    }
 
     DeliveryStage st = DeliveryStage.accepted;
     if (leg == 'DELIVERY') {
@@ -157,13 +182,35 @@ class OrderFlowState {
       }
     }
 
-    final total = (json['finalAmount'] ?? json['totalAmount'] ?? json['total'] ?? 0);
+    final total = json['amount'] ??
+        json['pricing']?['total'] ??
+        json['finalAmount'] ??
+        json['totalAmount'] ??
+        json['total'] ??
+        0;
+
+    final mine = json['myPayout'];
+    double payoutAmt = 0;
+    if (mine is num) {
+      payoutAmt = mine.toDouble();
+    } else {
+      final payoutRaw = json['payout'];
+      if (payoutRaw is num) {
+        payoutAmt = payoutRaw.toDouble();
+      } else if (payoutRaw is Map) {
+        final pickup = (payoutRaw['pickup'] as num?)?.toDouble() ?? 0;
+        final delivery = (payoutRaw['delivery'] as num?)?.toDouble() ?? 0;
+        payoutAmt = leg == 'PICKUP' ? pickup : delivery;
+      }
+    }
+    final payoutStr = payoutAmt > 0 ? '₹${payoutAmt.toStringAsFixed(2)}' : '₹65.00';
 
     return OrderFlowState(
       orderId: orderNum,
       rawOrderId: rawId.isNotEmpty ? rawId : (rawNum.isNotEmpty ? rawNum : null),
       customerName: custName,
       customerAddress: custAddr,
+      deliveryAddress: leg == 'DELIVERY' ? custAddr : vAddr,
       customerPhone: custPhone,
       customerInitials: custName.isNotEmpty ? custName.split(' ').map((e) => e.isNotEmpty ? e[0] : '').take(2).join().toUpperCase() : 'C',
       estimatedLoad: '$count Items ($sSummary)',
@@ -175,6 +222,7 @@ class OrderFlowState {
       pickupLongitude: pLng,
       vendorLatitude: vLat,
       vendorLongitude: vLng,
+      payout: payoutStr,
       estimatedPrice: (total as num).toDouble(),
       stage: st,
       customerOtp: json['customerPickupOtp']?.toString() ?? json['customerDeliveryOtp']?.toString() ?? '1234',

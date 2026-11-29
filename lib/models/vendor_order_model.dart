@@ -79,12 +79,23 @@ class VendorOrderModel {
         : (rawId.isNotEmpty ? '#YD-${rawId.length > 8 ? rawId.substring(0, 8) : rawId}' : '#YD-10001');
     final customer = json['customer'] as Map<String, dynamic>?;
     final custUser = customer?['user'] as Map<String, dynamic>?;
-    final custName = custUser?['name']?.toString() ?? json['customerName']?.toString() ?? 'Customer';
-    final custPhone = custUser?['phone']?.toString() ?? json['customerPhone']?.toString() ?? '';
+    final custName = customer?['name']?.toString() ??
+        custUser?['name']?.toString() ??
+        json['customerName']?.toString() ??
+        'Customer';
+    final custPhone = customer?['phone']?.toString() ??
+        custUser?['phone']?.toString() ??
+        json['customerPhone']?.toString() ??
+        '';
 
     final items = (json['items'] is List) ? (json['items'] as List) : [];
     final count = items.fold<int>(0, (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1));
-    final sSummary = json['serviceSummary']?.toString() ?? (items.isNotEmpty ? items[0]['service']?.toString() ?? 'Laundry Care' : 'Laundry Care');
+    final sSummary = json['serviceSummary']?.toString() ??
+        (items.isNotEmpty
+            ? (items[0]['serviceName']?.toString() ??
+                items[0]['service']?.toString() ??
+                'Laundry Care')
+            : 'Laundry Care');
 
     final status = (json['status']?.toString() ?? 'IN_LAUNDRY').toUpperCase();
     final bool isPackaged = status == 'READY' || status == 'OUT_FOR_DELIVERY' || status == 'DELIVERED';
@@ -95,7 +106,11 @@ class VendorOrderModel {
     final riderName = riderUser?['name']?.toString() ?? json['deliveryRider']?['name']?.toString();
 
     final address = json['address'] as Map<String, dynamic>?;
-    final dropAddr = address != null ? [address['line1'], address['line2'], address['city']].where((s) => s != null && s.toString().isNotEmpty).join(', ') : 'Customer Delivery Address';
+    final dropAddr = address != null
+        ? [address['line'], address['line1'], address['line2'], address['city']]
+            .where((s) => s != null && s.toString().isNotEmpty)
+            .join(', ')
+        : 'Customer Delivery Address';
 
     final dropOtp = json['otps']?['riderDrop']?.toString() ??
                     json['vendorDropOtp']?.toString() ??
@@ -121,7 +136,9 @@ class VendorOrderModel {
       serviceType: sSummary,
       itemCount: count > 0 ? count : 1,
       itemsDescription: '$count Items • $sSummary',
-      pickupAddress: json['vendor']?['shopAddress']?.toString() ?? 'Shop Address',
+      pickupAddress: json['vendor']?['address']?.toString() ??
+          json['vendor']?['shopAddress']?.toString() ??
+          'Shop Address',
       dropoffAddress: dropAddr,
       isPackaged: isPackaged,
       isRiderBooked: isRiderBooked,

@@ -208,7 +208,8 @@ class VendorOrderService {
   /// way here. Only brand-new offers used to raise anything, so this transition
   /// was silent.
   void _flagStatusChanges() {
-    for (final o in _orders) {
+    final combined = <VendorOrderModel>[..._orders, ..._completedOrders];
+    for (final o in combined) {
       final key = o.rawId ?? o.orderId;
       final previous = _lastKnownStatus[key];
       _lastKnownStatus[key] = o.status;
@@ -220,8 +221,8 @@ class VendorOrderService {
       VendorNotificationService.instance.notifyOrderStatusChange(o, message);
     }
 
-    // Drop orders that are no longer active so the map cannot grow forever.
-    final live = _orders.map((o) => o.rawId ?? o.orderId).toSet();
+    // Drop orders that are no longer in either active or completed lists.
+    final live = combined.map((o) => o.rawId ?? o.orderId).toSet();
     _lastKnownStatus.removeWhere((key, _) => !live.contains(key));
   }
 
@@ -269,8 +270,6 @@ class VendorOrderService {
         }
       }
 
-      _flagStatusChanges();
-
       // Fetch completed orders
       try {
         final compRes = await _client.get('/vendors/me/orders?tab=completed');
@@ -285,6 +284,8 @@ class VendorOrderService {
         debugPrint('Error fetching completed vendor orders: $e');
       }
 
+      _flagStatusChanges();
+
       // Fetch today's earnings & completed count
       try {
         final earnings = await _client.get('/vendors/me/earnings');
@@ -297,6 +298,17 @@ class VendorOrderService {
           }
         }
       } catch (_) {}
+
+      // Refresh activeOtpOrder from latest fetched orders so status/OTP never go stale
+      if (activeOtpOrder.value != null) {
+        final currentKey = activeOtpOrder.value!.rawId ?? activeOtpOrder.value!.orderId;
+        final refreshed = [..._orders, ..._completedOrders].where(
+          (o) => (o.rawId ?? o.orderId) == currentKey,
+        );
+        if (refreshed.isNotEmpty) {
+          activeOtpOrder.value = refreshed.first;
+        }
+      }
 
       // Auto-set active OTP order for banner if not already set or completed
       if (activeOtpOrder.value == null || activeOtpOrder.value!.isCompleted) {

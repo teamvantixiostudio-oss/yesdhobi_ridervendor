@@ -113,8 +113,9 @@ class _RiderDashboardScreenState extends State<RiderDashboardScreen>
       if (earningsRes['today'] != null && earningsRes['today']['amount'] != null) {
         _todayEarnings = (earningsRes['today']['amount'] as num).toDouble();
       }
-      if (earningsRes['today'] != null && earningsRes['today']['count'] != null) {
-        _completedCount = (earningsRes['today']['count'] as num).toInt();
+      final todayCount = earningsRes['today']?['orders'] ?? earningsRes['today']?['count'];
+      if (todayCount != null) {
+        _completedCount = (todayCount as num).toInt();
       }
     } catch (e) {
       debugPrint('Error loading rider earnings: $e');

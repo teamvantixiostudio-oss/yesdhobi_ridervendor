@@ -75,16 +75,26 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
         final customer = raw['customer'] as Map<String, dynamic>?;
         final customerName = customer?['name']?.toString() ?? 'Customer';
 
+        final address = raw['address'] as Map<String, dynamic>?;
         final pAddr = raw['pickupAddress'] as Map<String, dynamic>?;
         final dAddr = raw['deliveryAddress'] as Map<String, dynamic>?;
         final vendor = raw['vendor'] as Map<String, dynamic>?;
 
-        final fromAddress = pAddr?['formattedAddress']?.toString() ??
+        final addrText = address != null
+            ? [address['line'], address['city']]
+                .where((s) => s != null && s.toString().isNotEmpty)
+                .join(', ')
+            : '';
+
+        final fromAddress = (addrText.isNotEmpty ? addrText : null) ??
+            pAddr?['formattedAddress']?.toString() ??
             pAddr?['street']?.toString() ??
             '$customerName (Pickup)';
 
-        final toAddress = dAddr?['formattedAddress']?.toString() ??
+        final toAddress = vendor?['name']?.toString() ??
             vendor?['shopName']?.toString() ??
+            vendor?['address']?.toString() ??
+            dAddr?['formattedAddress']?.toString() ??
             'Delivery Address';
 
         // What this rider earned on this order. `pickupFee` is not a field the
