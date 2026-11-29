@@ -230,6 +230,22 @@ class VendorNotificationService with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  void dismissIncomingByOrderId(String orderId) {
+    final current = activeIncomingOrder.value;
+    if (current == null ||
+        (current.rawId != orderId && current.orderId != orderId)) {
+      return;
+    }
+    activeIncomingOrder.value = null;
+    AlarmPermissionHelper.stopAlarmSound();
+    try {
+      _localNotifications.cancel(id: current.orderId.hashCode);
+    } catch (_) {}
+    if (_isDialogOpen) {
+      navigatorKey.currentState?.maybePop();
+    }
+  }
+
   void showIncomingDialogGlobally(VendorOrderModel order) {
     if (_isDialogOpen) return;
     final ctx = navigatorKey.currentContext;

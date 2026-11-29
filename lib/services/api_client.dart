@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
 
 class ApiClient {
   static final ApiClient instance = ApiClient._internal();
@@ -23,6 +24,9 @@ class ApiClient {
   bool _isRefreshing = false;
 
   String? get activeRole => _activeRole;
+  String? get accessToken => _accessToken;
+  String get socketBaseUrl =>
+      baseUrl.replaceFirst(RegExp(r'/api/v1/?$'), '');
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -43,11 +47,13 @@ class ApiClient {
     if (refreshToken != null && refreshToken.isNotEmpty) {
       await prefs.setString('${_activeRole!.toLowerCase()}_refresh_token', refreshToken);
     }
+    PartnerRealtimeService.instance.connect();
   }
 
   Future<void> clearAuth([String? role]) async {
     final targetRole = (role ?? _activeRole ?? 'RIDER').toLowerCase();
     _accessToken = null;
+    PartnerRealtimeService.instance.disconnect();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('${targetRole}_access_token');
     await prefs.remove('${targetRole}_refresh_token');

@@ -6,6 +6,7 @@ import 'package:yesdhobi_ridervendor/models/pickup_request_notification_model.da
 import 'package:yesdhobi_ridervendor/models/order_flow_model.dart';
 import 'package:yesdhobi_ridervendor/screens/rider_order_details_screen.dart';
 import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
+import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/incoming_pickup_request_dialog.dart';
@@ -240,6 +241,7 @@ class RiderNotificationService with WidgetsBindingObserver {
   }
 
   void startListeningForRequests() {
+    PartnerRealtimeService.instance.connect();
     _pollingTimer?.cancel();
     _pollingTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
       if (!RiderAuthService.instance.isOnline) return;
@@ -358,6 +360,22 @@ class RiderNotificationService with WidgetsBindingObserver {
       }
     } catch (e) {
       debugPrint('Error expiring request on backend: $e');
+    }
+  }
+
+  void dismissIncomingByRequestId(String requestId) {
+    final current = activeIncomingRequest.value;
+    if (current == null || current.requestId != requestId) return;
+    current.status = PickupRequestStatus.expired;
+    activeIncomingRequest.value = null;
+    AlarmPermissionHelper.stopAlarmSound();
+    if (_isSafePlatform()) {
+      try {
+        _localNotifications.cancel(id: requestId.hashCode);
+      } catch (_) {}
+    }
+    if (_isDialogOpen) {
+      navigatorKey.currentState?.maybePop();
     }
   }
 

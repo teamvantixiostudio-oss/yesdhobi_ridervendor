@@ -126,7 +126,9 @@ class VendorOrderModel {
 
     final rawAmount = json['pricing']?['total'] ?? json['total'] ?? json['amount'] ?? json['payout'] ?? 0;
     final parsedAmount = (rawAmount is num) ? rawAmount.toDouble() : double.tryParse(rawAmount.toString()) ?? 0.0;
-    final remSecs = (json['offer']?['remainingSeconds'] as num?)?.toInt() ?? 30;
+    final remSecs = (json['offer']?['remainingSeconds'] as num?)?.toInt() ??
+        (json['remainingSeconds'] as num?)?.toInt() ??
+        50;
 
     return VendorOrderModel(
       orderId: orderNum,

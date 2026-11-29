@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesdhobi_ridervendor/models/vendor_order_model.dart';
 import 'package:yesdhobi_ridervendor/models/garment_tag_model.dart';
 import 'api_client.dart';
+import 'partner_realtime_service.dart';
 import 'vendor_notification_service.dart';
 
 class VendorOrderService {
@@ -172,9 +173,24 @@ class VendorOrderService {
   /// list was only loaded when the screen opened or the shop pulled to
   /// refresh, so an offer could come and expire without anyone noticing.
   void startPolling({Duration every = const Duration(seconds: 3)}) {
+    PartnerRealtimeService.instance.connect();
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(every, (_) => fetchOrders());
     fetchOrders();
+  }
+
+  /// Called immediately when Socket.IO pushes a `vendor_request:new` offer,
+  /// bypassing the 3-second polling interval for sub-second popup delivery.
+  void handleRealtimeVendorOffer(VendorOrderModel order) {
+    final key = order.rawId ?? order.orderId;
+    if (!_seenRequestIds.contains(key)) {
+      _seenRequestIds.add(key);
+      _newRequests.removeWhere((o) => (o.rawId ?? o.orderId) == key);
+      _newRequests.insert(0, order);
+      incomingRequest.value = order;
+      VendorNotificationService.instance.triggerIncomingVendorOrder(order);
+      orderUpdateNotifier.value++;
+    }
   }
 
   void stopPolling() {

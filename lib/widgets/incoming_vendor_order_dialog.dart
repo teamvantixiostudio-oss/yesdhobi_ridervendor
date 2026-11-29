@@ -44,7 +44,7 @@ class _IncomingVendorOrderDialogState extends State<IncomingVendorOrderDialog>
     super.initState();
     _totalSeconds = widget.order.remainingSeconds > 0
         ? widget.order.remainingSeconds
-        : 30;
+        : 50;
     _secondsRemaining = _totalSeconds;
 
     _pulseController = AnimationController(
