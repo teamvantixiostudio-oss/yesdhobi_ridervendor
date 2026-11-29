@@ -5,6 +5,7 @@ import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_logo.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_bottom_nav.dart';
 import 'package:yesdhobi_ridervendor/screens/rider_order_details_screen.dart';
+import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 import 'package:yesdhobi_ridervendor/models/pickup_request_notification_model.dart';
 import 'package:yesdhobi_ridervendor/services/rider_notification_service.dart';
@@ -69,6 +70,7 @@ class _RiderDashboardScreenState extends State<RiderDashboardScreen>
     // Enforce Location on startup - Rider position is required for dispatch
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _requestGoOnline();
+      AlarmPermissionHelper.ensureFullScreenPermissionPrompt(context);
     });
   }
 

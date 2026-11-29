@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:yesdhobi_ridervendor/models/vendor_order_model.dart';
+import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/rider_notification_service.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/incoming_vendor_order_dialog.dart';
@@ -58,13 +59,14 @@ class VendorNotificationService with WidgetsBindingObserver {
       if (androidPlugin != null) {
         await androidPlugin.createNotificationChannel(
           const AndroidNotificationChannel(
-            'incoming_vendor_orders',
+            'incoming_vendor_orders_alarm_v2',
             'Incoming Laundry Orders',
             description:
                 'Urgent incoming laundry order requests with sound and full screen interrupt alerts',
             importance: Importance.max,
             playSound: true,
             enableVibration: true,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
           ),
         );
         await androidPlugin.requestNotificationsPermission();
@@ -166,7 +168,7 @@ class VendorNotificationService with WidgetsBindingObserver {
 
   Future<void> _showNativeSystemNotification(VendorOrderModel order) async {
     final androidDetails = AndroidNotificationDetails(
-      'incoming_vendor_orders',
+      'incoming_vendor_orders_alarm_v2',
       'Incoming Laundry Orders',
       channelDescription:
           'Urgent incoming laundry order requests with sound and interrupt alerts',
@@ -177,6 +179,8 @@ class VendorNotificationService with WidgetsBindingObserver {
       fullScreenIntent: true,
       playSound: true,
       enableVibration: true,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      additionalFlags: Int32List.fromList([4]), // FLAG_INSISTENT: loop alarm sound
       category: AndroidNotificationCategory.call,
       vibrationPattern: Int64List.fromList([0, 500, 250, 500]),
       color: const Color(0xFF2563EB),
@@ -231,8 +235,10 @@ class VendorNotificationService with WidgetsBindingObserver {
     final ctx = navigatorKey.currentContext;
     if (ctx != null && ctx.mounted) {
       _isDialogOpen = true;
+      AlarmPermissionHelper.startAlarmSound();
       IncomingVendorOrderDialog.show(ctx, order: order).then((_) {
         _isDialogOpen = false;
+        AlarmPermissionHelper.stopAlarmSound();
         if (activeIncomingOrder.value?.orderId == order.orderId) {
           activeIncomingOrder.value = null;
         }

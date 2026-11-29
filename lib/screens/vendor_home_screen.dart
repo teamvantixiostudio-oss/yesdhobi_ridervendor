@@ -3,6 +3,7 @@ import 'package:yesdhobi_ridervendor/widgets/vendor_bottom_nav.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_active_orders_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_order_details_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_services_rates_screen.dart';
+import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_notification_service.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_new_orders_screen.dart';
@@ -27,6 +28,9 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
     VendorOrderService.instance.startPolling();
     VendorOrderService.instance.incomingRequest.addListener(_onIncomingRequest);
     VendorNotificationService.instance.startListeningForVendorOrders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AlarmPermissionHelper.ensureFullScreenPermissionPrompt(context);
+    });
   }
 
   @override

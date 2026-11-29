@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:yesdhobi_ridervendor/models/pickup_request_notification_model.dart';
 import 'package:yesdhobi_ridervendor/models/order_flow_model.dart';
 import 'package:yesdhobi_ridervendor/screens/rider_order_details_screen.dart';
+import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/incoming_pickup_request_dialog.dart';
@@ -73,13 +74,14 @@ class RiderNotificationService with WidgetsBindingObserver {
       if (androidPlugin != null) {
         await androidPlugin.createNotificationChannel(
           const AndroidNotificationChannel(
-            'incoming_pickup_requests',
+            'incoming_pickup_requests_alarm_v2',
             'Incoming Pickup Requests',
             description:
                 'Urgent notifications for customer pickup requests with lock screen and sound alerts',
             importance: Importance.max,
             playSound: true,
             enableVibration: true,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
           ),
         );
         await androidPlugin.requestNotificationsPermission();
@@ -135,8 +137,10 @@ class RiderNotificationService with WidgetsBindingObserver {
     final ctx = navigatorKey.currentContext;
     if (ctx != null && ctx.mounted) {
       _isDialogOpen = true;
+      AlarmPermissionHelper.startAlarmSound();
       IncomingPickupRequestDialog.show(ctx, request: request).then((_) {
         _isDialogOpen = false;
+        AlarmPermissionHelper.stopAlarmSound();
       });
     }
   }
@@ -170,7 +174,7 @@ class RiderNotificationService with WidgetsBindingObserver {
     if (!_isSafePlatform()) return;
 
     final androidDetails = AndroidNotificationDetails(
-      'incoming_pickup_requests',
+      'incoming_pickup_requests_alarm_v2',
       'Incoming Pickup Requests',
       channelDescription:
           'Urgent notifications for customer pickup requests',
@@ -181,6 +185,8 @@ class RiderNotificationService with WidgetsBindingObserver {
       fullScreenIntent: true,
       playSound: true,
       enableVibration: true,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      additionalFlags: Int32List.fromList([4]), // FLAG_INSISTENT: loop alarm sound
       category: AndroidNotificationCategory.call,
       vibrationPattern: Int64List.fromList([0, 600, 250, 600]),
       color: const Color(0xFF2563EB),
@@ -263,6 +269,7 @@ class RiderNotificationService with WidgetsBindingObserver {
       {BuildContext? context}) async {
     request.status = PickupRequestStatus.accepted;
     activeIncomingRequest.value = null;
+    AlarmPermissionHelper.stopAlarmSound();
 
     if (_isSafePlatform()) {
       try {
@@ -317,6 +324,7 @@ class RiderNotificationService with WidgetsBindingObserver {
   Future<void> declinePickupRequest(PickupRequestNotificationModel request) async {
     request.status = PickupRequestStatus.declined;
     activeIncomingRequest.value = null;
+    AlarmPermissionHelper.stopAlarmSound();
 
     if (_isSafePlatform()) {
       try {
@@ -336,6 +344,7 @@ class RiderNotificationService with WidgetsBindingObserver {
   Future<void> expirePickupRequest(PickupRequestNotificationModel request) async {
     request.status = PickupRequestStatus.expired;
     activeIncomingRequest.value = null;
+    AlarmPermissionHelper.stopAlarmSound();
 
     if (_isSafePlatform()) {
       try {
