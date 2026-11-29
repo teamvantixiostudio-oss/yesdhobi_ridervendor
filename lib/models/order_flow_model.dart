@@ -91,10 +91,13 @@ class OrderFlowState {
     this.customerOtp = '5812',
     this.vendorOtp = '5812',
     this.dropoffTime = '10:45 AM',
-    this.pickupLatitude = 12.9352,
-    this.pickupLongitude = 77.6245,
-    this.vendorLatitude = 12.9121,
-    this.vendorLongitude = 77.6446,
+    // Never default these. They used to sit at Koramangala and HSR Layout in
+    // Bangalore, and fromApiJson never set the pickup pair at all, so every
+    // order a Hyderabad rider opened navigated to Bangalore.
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.vendorLatitude,
+    this.vendorLongitude,
     this.rawStatus,
     this.myLeg = 'PICKUP',
   }) : items = items ?? [];
@@ -111,15 +114,21 @@ class OrderFlowState {
     final custPhone = custUser?['phone']?.toString() ?? json['customerPhone']?.toString() ?? '';
 
     final address = json['address'] as Map<String, dynamic>?;
-    final custAddr = address != null ? [address['line1'], address['line2'], address['city']].where((s) => s != null && s.toString().isNotEmpty).join(', ') : 'Customer Address';
+    final custAddr = address != null
+        ? [address['line'], address['line1'], address['line2'], address['city']]
+            .where((s) => s != null && s.toString().isNotEmpty)
+            .join(', ')
+        : 'Customer Address';
+    final pLat = (address?['lat'] as num?)?.toDouble();
+    final pLng = (address?['lng'] as num?)?.toDouble();
 
     final vendor = json['vendor'] as Map<String, dynamic>?;
     final vName = vendor?['name']?.toString() ?? vendor?['shopName']?.toString() ?? 'Star Bright Laundry';
     final vAddr = vendor?['address']?.toString() ?? vendor?['shopAddress']?.toString() ?? 'Partner Shop Address';
     final vPhone = vendor?['phone']?.toString() ?? '+91 91234 56789';
     final vRating = (vendor?['rating'] as num?)?.toDouble() ?? 4.9;
-    final vLat = (vendor?['lat'] as num?)?.toDouble() ?? (vendor?['latitude'] as num?)?.toDouble() ?? 12.9121;
-    final vLng = (vendor?['lng'] as num?)?.toDouble() ?? (vendor?['longitude'] as num?)?.toDouble() ?? 77.6446;
+    final vLat = (vendor?['lat'] as num?)?.toDouble() ?? (vendor?['latitude'] as num?)?.toDouble();
+    final vLng = (vendor?['lng'] as num?)?.toDouble() ?? (vendor?['longitude'] as num?)?.toDouble();
 
     final itemsList = (json['items'] is List) ? (json['items'] as List) : [];
     final count = itemsList.fold<int>(0, (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1));
@@ -162,6 +171,8 @@ class OrderFlowState {
       vendorAddress: vAddr,
       vendorPhone: vPhone,
       vendorRating: vRating,
+      pickupLatitude: pLat,
+      pickupLongitude: pLng,
       vendorLatitude: vLat,
       vendorLongitude: vLng,
       estimatedPrice: (total as num).toDouble(),

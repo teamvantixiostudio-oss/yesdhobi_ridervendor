@@ -87,8 +87,32 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
             vendor?['shopName']?.toString() ??
             'Delivery Address';
 
-        final fee = (raw['pickupFee'] ?? raw['deliveryFee'] ?? 60.0) as num;
-        final payout = '₹${fee.toDouble().toStringAsFixed(2)}';
+        // What this rider earned on this order. `pickupFee` is not a field the
+        // server sends, and `deliveryFee` is what the CUSTOMER paid for
+        // delivery, not rider earnings - so this used to show the customer's
+        // fee, or a flat 60, as the rider's payout.
+        final mine = raw['myPayout'];
+        double fee;
+        if (mine is num) {
+          fee = mine.toDouble();
+        } else {
+          final payoutRaw = raw['payout'];
+          if (payoutRaw is num) {
+            fee = payoutRaw.toDouble();
+          } else if (payoutRaw is Map) {
+            final pickup = (payoutRaw['pickup'] as num?)?.toDouble() ?? 0;
+            final delivery = (payoutRaw['delivery'] as num?)?.toDouble() ?? 0;
+            final leg = raw['myLeg']?.toString().toUpperCase();
+            fee = leg == 'PICKUP'
+                ? pickup
+                : leg == 'DELIVERY'
+                    ? delivery
+                    : pickup + delivery;
+          } else {
+            fee = 0;
+          }
+        }
+        final payout = '₹${fee.toStringAsFixed(2)}';
 
         mapped.add(
           OrderHistoryItem(
