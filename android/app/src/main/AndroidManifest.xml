@@ -2,8 +2,7 @@
     <application
         android:label="Yes Dhobi Partner"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:icon="@mipmap/ic_launcher">
         <!-- showWhenLocked/turnScreenOn let a full-screen order alert light up a
              locked phone. Without them the rider only sees the alert after
              unlocking, which defeats the point of the alert. -->
