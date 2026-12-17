@@ -60,8 +60,17 @@ class OrderFlowState {
   double? pickupLongitude;
   double? vendorLatitude;
   double? vendorLongitude;
-  String? rawStatus;
+  String rawStatus;
   String myLeg;
+  String paymentMethod;
+  String paymentStatus;
+  bool codCashCollected;
+  List<String> pickupPhotos;
+  double? estimatedWeightKg;
+  double? actualWeightKg;
+  DateTime? weightConfirmedAt;
+  List<Map<String, dynamic>> categoryWeights;
+  List<Map<String, dynamic>> orderItemsRaw;
 
   bool get isDeliveryLeg => myLeg == 'DELIVERY';
 
@@ -98,8 +107,17 @@ class OrderFlowState {
     this.pickupLongitude,
     this.vendorLatitude,
     this.vendorLongitude,
-    this.rawStatus,
+    this.rawStatus = 'ASSIGNED',
     this.myLeg = 'PICKUP',
+    this.paymentMethod = 'COD',
+    this.paymentStatus = 'PENDING',
+    this.codCashCollected = false,
+    this.pickupPhotos = const [],
+    this.estimatedWeightKg,
+    this.actualWeightKg,
+    this.weightConfirmedAt,
+    this.categoryWeights = const [],
+    this.orderItemsRaw = const [],
   }) : items = items ?? [];
 
   factory OrderFlowState.fromApiJson(Map<String, dynamic> json) {
@@ -205,6 +223,17 @@ class OrderFlowState {
     }
     final payoutStr = payoutAmt > 0 ? '₹${payoutAmt.toStringAsFixed(2)}' : '₹65.00';
 
+    final photosRaw = (json['pickupPhotos'] is List)
+        ? (json['pickupPhotos'] as List).map((e) => e.toString()).where((u) => u.isNotEmpty).toList()
+        : <String>[];
+    final catWeightsRaw = (json['categoryWeights'] is List)
+        ? (json['categoryWeights'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final rawItemsCopy = itemsList.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    final payMethod = json['paymentMethod']?.toString().toUpperCase() ?? 'COD';
+    final payStatus = json['paymentStatus']?.toString().toUpperCase() ?? 'PENDING';
+    final confirmedAtStr = json['weightConfirmedAt']?.toString();
+
     return OrderFlowState(
       orderId: orderNum,
       rawOrderId: rawId.isNotEmpty ? rawId : (rawNum.isNotEmpty ? rawNum : null),
@@ -229,6 +258,15 @@ class OrderFlowState {
       vendorOtp: json['vendorDropOtp']?.toString() ?? json['vendorHandoverOtp']?.toString() ?? '1234',
       rawStatus: status,
       myLeg: leg,
+      paymentMethod: payMethod,
+      paymentStatus: payStatus,
+      codCashCollected: json['codCashCollected'] == true || payStatus == 'PAID',
+      pickupPhotos: photosRaw,
+      estimatedWeightKg: (json['estimatedWeightKg'] as num?)?.toDouble(),
+      actualWeightKg: (json['actualWeightKg'] as num?)?.toDouble(),
+      weightConfirmedAt: confirmedAtStr != null ? DateTime.tryParse(confirmedAtStr) : null,
+      categoryWeights: catWeightsRaw,
+      orderItemsRaw: rawItemsCopy,
     );
   }
 

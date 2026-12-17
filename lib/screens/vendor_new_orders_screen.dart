@@ -4,6 +4,7 @@ import 'package:yesdhobi_ridervendor/widgets/vendor_bottom_nav.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_order_details_screen.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/vendor_persistent_otp_banner.dart';
+import 'package:yesdhobi_ridervendor/widgets/vendor_order_images_sheet.dart';
 
 class VendorNewOrdersScreen extends StatefulWidget {
   const VendorNewOrdersScreen({super.key});
@@ -130,6 +131,10 @@ class _VendorNewOrdersScreenState extends State<VendorNewOrdersScreen> {
                                 serviceType: request.serviceType,
                                 totalItems: request.itemsDescription,
                                 pickupSlot: 'Standard Pickup',
+                                photosCount: request.pickupPhotos.length,
+                                verificationStatus: request.vendorVerificationStatus,
+                                onViewImages: () =>
+                                    VendorOrderImagesSheet.show(context, request),
                                 onAccept: () async {
                                   try {
                                     await VendorOrderService.instance
@@ -214,6 +219,9 @@ class _VendorNewOrdersScreenState extends State<VendorNewOrdersScreen> {
     required String serviceType,
     required String totalItems,
     required String pickupSlot,
+    required int photosCount,
+    required String verificationStatus,
+    required VoidCallback onViewImages,
     required VoidCallback onAccept,
     required VoidCallback onReject,
   }) {
@@ -384,7 +392,37 @@ class _VendorNewOrdersScreenState extends State<VendorNewOrdersScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
+
+          // View Clothes Images button (beside request details)
+          SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: OutlinedButton.icon(
+              onPressed: onViewImages,
+              icon: Icon(
+                photosCount > 0 ? Icons.photo_library_outlined : Icons.image_search_outlined,
+                size: 17,
+              ),
+              label: Text(
+                photosCount > 0
+                    ? (verificationStatus == 'VERIFIED'
+                        ? 'View Images ($photosCount) • Verified ✓'
+                        : 'View Images ($photosCount)')
+                    : 'View Images',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF2563EB),
+                side: const BorderSide(color: Color(0xFFBFDBFE)),
+                backgroundColor: const Color(0xFFEFF6FF),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Action Buttons
           Row(

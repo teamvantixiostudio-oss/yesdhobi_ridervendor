@@ -176,6 +176,39 @@ class RiderApiService {
     return await _client.get('/riders/me/orders/$orderId');
   }
 
+  Future<List<Map<String, dynamic>>> getCatalogServices() async {
+    try {
+      final res = await _client.get('/catalog/services');
+      if (res['data'] is List) {
+        return List<Map<String, dynamic>>.from(
+          (res['data'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+        );
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  Future<List<String>> uploadOrderPhotos(List<String> filePaths) async {
+    return await _client.uploadFiles(filePaths);
+  }
+
+  Future<Map<String, dynamic>> submitVerificationAndWeight(
+    String orderId, {
+    required List<String> photos,
+    required List<Map<String, dynamic>> categories,
+    double? weightKg,
+    int? itemsCount,
+    String? note,
+  }) async {
+    return await _client.post('/riders/me/orders/$orderId/weigh', {
+      if (photos.isNotEmpty) 'photos': photos,
+      if (categories.isNotEmpty) 'categories': categories,
+      if (weightKg != null) 'weightKg': weightKg,
+      if (itemsCount != null) 'itemsCount': itemsCount,
+      if (note != null && note.isNotEmpty) 'note': note,
+    });
+  }
+
   Future<Map<String, dynamic>> updateOrderWeight(
     String orderId,
     double weightKg, {
@@ -187,6 +220,10 @@ class RiderApiService {
       if (itemsCount != null) 'itemsCount': itemsCount,
       if (note != null) 'note': note,
     });
+  }
+
+  Future<Map<String, dynamic>> collectCodPayment(String orderId) async {
+    return await _client.post('/riders/me/orders/$orderId/collect-cod', {});
   }
 
   /// "Arrived at location". Records the moment the rider reaches the doorstep

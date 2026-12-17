@@ -27,6 +27,11 @@ class VendorOrderModel {
   final List<Map<String, dynamic>> itemsList;
   final double totalAmount;
   final int remainingSeconds;
+  final List<String> pickupPhotos;
+  String vendorVerificationStatus;
+  final double? actualWeightKg;
+  final double? estimatedWeightKg;
+  final List<Map<String, dynamic>> categoryWeights;
 
   VendorOrderModel({
     required this.orderId,
@@ -60,6 +65,11 @@ class VendorOrderModel {
     this.itemsList = const [],
     this.totalAmount = 0.0,
     this.remainingSeconds = 30,
+    this.pickupPhotos = const [],
+    this.vendorVerificationStatus = 'PENDING',
+    this.actualWeightKg,
+    this.estimatedWeightKg,
+    this.categoryWeights = const [],
   }) : customerInitials = customerInitials ??
             (customerName.isNotEmpty
                 ? customerName
@@ -129,6 +139,12 @@ class VendorOrderModel {
     final remSecs = (json['offer']?['remainingSeconds'] as num?)?.toInt() ??
         (json['remainingSeconds'] as num?)?.toInt() ??
         50;
+    final photos = (json['pickupPhotos'] is List)
+        ? (json['pickupPhotos'] as List).map((e) => e.toString()).where((u) => u.isNotEmpty).toList()
+        : <String>[];
+    final catWeights = (json['categoryWeights'] is List)
+        ? (json['categoryWeights'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
 
     return VendorOrderModel(
       orderId: orderNum,
@@ -153,6 +169,11 @@ class VendorOrderModel {
       itemsList: items.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
       totalAmount: parsedAmount,
       remainingSeconds: remSecs,
+      pickupPhotos: photos,
+      vendorVerificationStatus: json['vendorVerificationStatus']?.toString().toUpperCase() ?? 'PENDING',
+      actualWeightKg: (json['actualWeightKg'] as num?)?.toDouble(),
+      estimatedWeightKg: (json['estimatedWeightKg'] as num?)?.toDouble(),
+      categoryWeights: catWeights,
     );
   }
 }

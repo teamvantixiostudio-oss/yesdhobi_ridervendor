@@ -5,6 +5,7 @@ import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_rider_booked_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_tag_checklist_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/order_chat_screen.dart';
+import 'package:yesdhobi_ridervendor/widgets/vendor_order_images_sheet.dart';
 
 class VendorOrderDetailsScreen extends StatefulWidget {
   final VendorOrderModel? order;
@@ -41,6 +42,15 @@ class _VendorOrderDetailsScreenState extends State<VendorOrderDetailsScreen> {
           itemCount: 6,
           itemsDescription: '6 Items • Premium Wash & Iron',
         );
+    _syncLatestOrder();
+  }
+
+  Future<void> _syncLatestOrder() async {
+    await VendorOrderService.instance.fetchOrders();
+    final updated = VendorOrderService.instance.getOrderById(widget.orderId);
+    if (updated != null && mounted) {
+      setState(() => _order = updated);
+    }
   }
 
   void _handleMarkPackaged() {
@@ -376,6 +386,10 @@ class _VendorOrderDetailsScreenState extends State<VendorOrderDetailsScreen> {
               _buildVendorOtpCard(),
               const SizedBox(height: 16),
 
+              // Rider Clothes Photos & Verification Card
+              _buildClothesVerificationCard(),
+              const SizedBox(height: 16),
+
               // Order Items List Card
               // Garment Tagging Card
               Container(
@@ -708,6 +722,139 @@ class _VendorOrderDetailsScreenState extends State<VendorOrderDetailsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildClothesVerificationCard() {
+    final photos = _order.pickupPhotos;
+    final status = _order.vendorVerificationStatus.toUpperCase();
+    final isVerified = status == 'VERIFIED';
+    final isFlagged = status == 'FLAGGED';
+    final weightVal = _order.actualWeightKg ?? _order.estimatedWeightKg;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isVerified
+              ? const Color(0xFFA7F3D0)
+              : (isFlagged ? const Color(0xFFFECACA) : const Color(0xFFDBEAFE)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: isVerified
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isVerified ? Icons.verified_rounded : Icons.photo_library_outlined,
+                  color: isVerified
+                      ? const Color(0xFF059669)
+                      : const Color(0xFF2563EB),
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      photos.isNotEmpty
+                          ? 'Pickup Clothes Photos (${photos.length})'
+                          : 'Clothes Photos Verification',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      weightVal != null
+                          ? 'Weight: ${weightVal.toStringAsFixed(1)} kg • Status: $status'
+                          : 'Verify clothes photos & sync status to Admin',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  await VendorOrderImagesSheet.show(context, _order);
+                  if (mounted) _syncLatestOrder();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isVerified
+                      ? const Color(0xFF059669)
+                      : const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: Text(
+                  photos.isNotEmpty
+                      ? (isVerified ? 'Verified ✓' : 'View Images')
+                      : 'View Images',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (photos.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 68,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: photos.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (ctx, idx) {
+                  return GestureDetector(
+                    onTap: () async {
+                      await VendorOrderImagesSheet.show(context, _order);
+                      if (mounted) _syncLatestOrder();
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        photos[idx],
+                        width: 68,
+                        height: 68,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 68,
+                          height: 68,
+                          color: const Color(0xFFE2E8F0),
+                          child: const Icon(Icons.broken_image_outlined),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

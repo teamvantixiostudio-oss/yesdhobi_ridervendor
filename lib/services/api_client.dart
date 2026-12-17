@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
@@ -249,6 +250,57 @@ class ApiClient {
       }
       rethrow;
     }
+  }
+
+  Future<List<String>> uploadFiles(List<String> filePaths) async {
+    if (filePaths.isEmpty) return [];
+    if (_accessToken == null) await init();
+
+    Future<http.StreamedResponse> sendBatch(List<String> batch) async {
+      final url = Uri.parse('$baseUrl/uploads');
+      final request = http.MultipartRequest('POST', url);
+      if (_accessToken != null && _accessToken!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer $_accessToken';
+      }
+      request.headers['Accept'] = 'application/json';
+      for (final path in batch) {
+        final file = File(path);
+        if (await file.exists()) {
+          request.files.add(await http.MultipartFile.fromPath('files', path));
+        }
+      }
+      return request.send().timeout(const Duration(seconds: 30));
+    }
+
+    final uploaded = <String>[];
+    for (int i = 0; i < filePaths.length; i += 5) {
+      final batch = filePaths.sublist(i, (i + 5 > filePaths.length) ? filePaths.length : i + 5);
+      var streamed = await sendBatch(batch);
+      if (streamed.statusCode == 401) {
+        final refreshed = await _attemptTokenRefresh();
+        if (refreshed) {
+          streamed = await sendBatch(batch);
+        }
+      }
+      final resp = await http.Response.fromStream(streamed);
+      final parsed = _parseResponse(resp);
+      final dynamic dataField = parsed['data'];
+      final dynamic rawUrls = dataField is List
+          ? dataField
+          : (parsed['urls'] ??
+              (dataField is Map ? dataField['urls'] : null) ??
+              parsed['files']);
+      if (rawUrls is List) {
+        for (final entry in rawUrls) {
+          if (entry is String && entry.isNotEmpty) {
+            uploaded.add(entry);
+          } else if (entry is Map && entry['url'] != null) {
+            uploaded.add(entry['url'].toString());
+          }
+        }
+      }
+    }
+    return uploaded;
   }
 
   Future<Map<String, dynamic>> delete(String endpoint) async {

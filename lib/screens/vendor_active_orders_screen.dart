@@ -5,6 +5,7 @@ import 'package:yesdhobi_ridervendor/screens/vendor_order_details_screen.dart';
 import 'package:yesdhobi_ridervendor/models/vendor_order_model.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/vendor_persistent_otp_banner.dart';
+import 'package:yesdhobi_ridervendor/widgets/vendor_order_images_sheet.dart';
 
 class VendorActiveOrdersScreen extends StatefulWidget {
   const VendorActiveOrdersScreen({super.key});
@@ -234,6 +235,64 @@ class _VendorActiveOrdersScreenState extends State<VendorActiveOrdersScreen> {
                                         color: Color(0xFF64748B),
                                         fontWeight: FontWeight.w500,
                                       ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () =>
+                                                VendorOrderImagesSheet.show(context, order),
+                                            icon: const Icon(Icons.photo_library_outlined,
+                                                size: 16),
+                                            label: Text(
+                                              order.pickupPhotos.isNotEmpty
+                                                  ? 'View Images (${order.pickupPhotos.length})'
+                                                  : 'View Images',
+                                              style: const TextStyle(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: const Color(0xFF2563EB),
+                                              backgroundColor: const Color(0xFFEFF6FF),
+                                              side: const BorderSide(color: Color(0xFFBFDBFE)),
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 12, vertical: 8),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        if (order.vendorVerificationStatus == 'VERIFIED' ||
+                                            order.vendorVerificationStatus == 'FLAGGED') ...[
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: order.vendorVerificationStatus == 'VERIFIED'
+                                                  ? const Color(0xFFECFDF5)
+                                                  : const Color(0xFFFEF2F2),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              order.vendorVerificationStatus == 'VERIFIED'
+                                                  ? 'Verified ✓'
+                                                  : 'Flagged',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.bold,
+                                                color: order.vendorVerificationStatus == 'VERIFIED'
+                                                    ? const Color(0xFF059669)
+                                                    : const Color(0xFFDC2626),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ],
                                 ),

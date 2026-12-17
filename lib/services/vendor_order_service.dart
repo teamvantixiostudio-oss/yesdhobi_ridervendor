@@ -432,6 +432,27 @@ class VendorOrderService {
     await fetchOrders();
   }
 
+  Future<Map<String, dynamic>> verifyOrderImages(
+    String orderId, {
+    required String status,
+    String? note,
+  }) async {
+    final order = getOrderById(orderId);
+    final targetId = (order?.rawId != null && order!.rawId!.isNotEmpty)
+        ? order.rawId!
+        : orderId.replaceFirst('#', '');
+    final res = await _client.post('/vendors/me/orders/$targetId/verify-images', {
+      'status': status.toUpperCase(),
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+    });
+    if (order != null) {
+      order.vendorVerificationStatus = status.toUpperCase();
+    }
+    orderUpdateNotifier.value++;
+    await fetchOrders();
+    return res;
+  }
+
   void verifyOtpAndCompleteOrder(String orderId) {
     final order = getOrderById(orderId);
     if (order != null) {
