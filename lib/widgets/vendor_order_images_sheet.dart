@@ -118,7 +118,21 @@ class _VendorOrderImagesSheetState extends State<VendorOrderImagesSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final photoCategoryMap = <String, String>{};
+    for (final cw in widget.order.categoryWeights) {
+      final catName = cw['name']?.toString() ?? '';
+      final cwPhotos = cw['photos'];
+      if (catName.isNotEmpty && cwPhotos is List) {
+        for (final p in cwPhotos) {
+          final url = p.toString();
+          if (url.isNotEmpty) photoCategoryMap.putIfAbsent(url, () => catName);
+        }
+      }
+    }
     final photos = widget.order.pickupPhotos;
+    final activeCategoryLabel = photos.isNotEmpty && _currentIndex < photos.length
+        ? photoCategoryMap[photos[_currentIndex]]
+        : null;
     final isVerified = _verificationStatus == 'VERIFIED';
     final isFlagged = _verificationStatus == 'FLAGGED';
     final weightVal = widget.order.actualWeightKg ?? widget.order.estimatedWeightKg;
@@ -299,7 +313,9 @@ class _VendorOrderImagesSheetState extends State<VendorOrderImagesSheet> {
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Text(
-                                        '${_currentIndex + 1} / ${photos.length} • Pinch to Zoom',
+                                        activeCategoryLabel != null
+                                            ? '$activeCategoryLabel • ${_currentIndex + 1} / ${photos.length}'
+                                            : '${_currentIndex + 1} / ${photos.length} • Pinch to Zoom',
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 11,

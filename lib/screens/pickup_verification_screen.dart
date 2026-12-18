@@ -35,6 +35,8 @@ class _VerifiedCategory {
   double weightKg;
   final List<_PieceEntry> items;
   final List<String> checklistLabels;
+  final List<String> existingPhotoUrls;
+  final List<String> localPhotoPaths;
 
   _VerifiedCategory({
     this.serviceCategoryId,
@@ -45,10 +47,15 @@ class _VerifiedCategory {
     this.weightKg = 1.0,
     List<_PieceEntry>? items,
     List<String>? checklistLabels,
+    List<String>? existingPhotoUrls,
+    List<String>? localPhotoPaths,
   })  : items = items ?? [],
-        checklistLabels = checklistLabels ?? [];
+        checklistLabels = checklistLabels ?? [],
+        existingPhotoUrls = existingPhotoUrls ?? [],
+        localPhotoPaths = localPhotoPaths ?? [];
 
   bool get isKg => rateUnit.toUpperCase() == 'KG';
+  int get photoCount => existingPhotoUrls.length + localPhotoPaths.length;
 
   double get subtotal {
     if (isKg) return weightKg * rate;
@@ -149,6 +156,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         final w = (cw['actualWeightKg'] as num?)?.toDouble() ??
             (cw['estimatedWeightKg'] as num?)?.toDouble() ??
             1.0;
+        final cwPhotos = (cw['photos'] is List)
+            ? (cw['photos'] as List).map((e) => e.toString()).where((u) => u.isNotEmpty).toList()
+            : <String>[];
         final cat = _VerifiedCategory(
           serviceCategoryId: (cw['serviceCategoryId'] as num?)?.toInt(),
           code: code,
@@ -156,6 +166,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           rateUnit: rateUnit,
           rate: rate,
           weightKg: w > 0 ? w : 1.0,
+          existingPhotoUrls: cwPhotos,
         );
         if (cat.isKg) _ensureWeightController(cat.code, cat.weightKg);
         _activeCategories.add(cat);
@@ -273,10 +284,12 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         if (freshOrder.isNotEmpty) {
           final parsed = OrderFlowState.fromApiJson(freshOrder);
           _orderState = parsed;
-          if (_existingPhotoUrls.isEmpty && parsed.pickupPhotos.isNotEmpty) {
-            _existingPhotoUrls.addAll(parsed.pickupPhotos);
-          }
           _seedCategoriesFromOrderState();
+          final catAssignedUrls = _activeCategories.expand((c) => c.existingPhotoUrls).toSet();
+          final ungrouped = parsed.pickupPhotos.where((u) => !catAssignedUrls.contains(u)).toList();
+          if (_existingPhotoUrls.isEmpty && ungrouped.isNotEmpty) {
+            _existingPhotoUrls.addAll(ungrouped);
+          }
         }
       });
     } finally {
@@ -284,11 +297,20 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     }
   }
 
-  Future<void> _capturePhoto(ImageSource source) async {
-    if (_existingPhotoUrls.length + _localPhotoPaths.length >= 5) {
+  Future<void> _captureCategoryPhoto(_VerifiedCategory cat, ImageSource source) async {
+    if (_totalPhotos >= 12) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Maximum 5 clothes photos allowed per order.'),
+          content: Text('Maximum 12 clothes photos allowed per order.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    if (cat.photoCount >= 5) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Maximum 5 photos allowed for ${cat.name}.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -304,7 +326,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
       );
       if (photo == null || !mounted) return;
       setState(() {
-        _localPhotoPaths.add(photo.path);
+        cat.localPhotoPaths.add(photo.path);
       });
     } catch (e) {
       if (!mounted) return;
@@ -456,21 +478,13 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
   double get _computedVerifiedSubtotal =>
       _activeCategories.fold(0.0, (sum, c) => sum + c.subtotal);
 
-  int get _totalPhotos => _existingPhotoUrls.length + _localPhotoPaths.length;
+  int get _totalPhotos {
+    final catPhotos = _activeCategories.fold<int>(0, (sum, c) => sum + c.photoCount);
+    return catPhotos + _existingPhotoUrls.length + _localPhotoPaths.length;
+  }
 
   Future<void> _submitVerificationAndProceed() async {
     if (_submitting) return;
-
-    if (_totalPhotos == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Mandatory: Please click at least 1 clear photo of the clothes.'),
-          backgroundColor: Color(0xFFEF4444),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
 
     if (_activeCategories.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -483,7 +497,31 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
       return;
     }
 
-    final categoriesPayload = <Map<String, dynamic>>[];
+    for (final cat in _activeCategories) {
+      if (cat.photoCount == 0 && _existingPhotoUrls.isEmpty && _localPhotoPaths.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Please upload at least 1 photo for ${cat.name}.'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+    }
+
+    if (_totalPhotos == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Mandatory: Please click at least 1 clear photo of the clothes.'),
+          backgroundColor: Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final categoriesDraft = <Map<String, dynamic>>[];
     double totalKg = 0.0;
     int totalCount = 0;
 
@@ -500,10 +538,13 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           return;
         }
         totalKg += cat.weightKg;
-        categoriesPayload.add({
-          'code': cat.code,
-          if (cat.serviceCategoryId != null) 'serviceCategoryId': cat.serviceCategoryId,
-          'weightKg': cat.weightKg,
+        categoriesDraft.add({
+          'cat': cat,
+          'payload': {
+            'code': cat.code,
+            if (cat.serviceCategoryId != null) 'serviceCategoryId': cat.serviceCategoryId,
+            'weightKg': cat.weightKg,
+          },
         });
       } else {
         final activePieces = cat.items.where((i) => i.quantity > 0).toList();
@@ -520,12 +561,15 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         for (final p in activePieces) {
           totalCount += p.quantity;
         }
-        categoriesPayload.add({
-          'code': cat.code,
-          if (cat.serviceCategoryId != null) 'serviceCategoryId': cat.serviceCategoryId,
-          'items': activePieces
-              .map((i) => {'code': i.code, 'quantity': i.quantity})
-              .toList(),
+        categoriesDraft.add({
+          'cat': cat,
+          'payload': {
+            'code': cat.code,
+            if (cat.serviceCategoryId != null) 'serviceCategoryId': cat.serviceCategoryId,
+            'items': activePieces
+                .map((i) => {'code': i.code, 'quantity': i.quantity})
+                .toList(),
+          },
         });
       }
     }
@@ -533,11 +577,28 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     setState(() => _submitting = true);
     try {
       final targetId = _targetOrderId();
-      final uploadedUrls = _localPhotoPaths.isNotEmpty
-          ? await RiderApiService.instance.uploadOrderPhotos(_localPhotoPaths)
-          : <String>[];
-      final allPhotos = <String>{..._existingPhotoUrls, ...uploadedUrls}.toList();
+      final allPhotoSet = <String>{..._existingPhotoUrls};
+      if (_localPhotoPaths.isNotEmpty) {
+        final extraUrls = await RiderApiService.instance.uploadOrderPhotos(_localPhotoPaths);
+        allPhotoSet.addAll(extraUrls);
+      }
 
+      final categoriesPayload = <Map<String, dynamic>>[];
+      for (final entry in categoriesDraft) {
+        final cat = entry['cat'] as _VerifiedCategory;
+        final payload = Map<String, dynamic>.from(entry['payload'] as Map<String, dynamic>);
+        final uploadedCatUrls = cat.localPhotoPaths.isNotEmpty
+            ? await RiderApiService.instance.uploadOrderPhotos(cat.localPhotoPaths)
+            : <String>[];
+        final catPhotos = <String>{...cat.existingPhotoUrls, ...uploadedCatUrls}.toList();
+        if (catPhotos.isNotEmpty) {
+          payload['photos'] = catPhotos;
+          allPhotoSet.addAll(catPhotos);
+        }
+        categoriesPayload.add(payload);
+      }
+
+      final allPhotos = allPhotoSet.toList();
       if (allPhotos.isEmpty) {
         throw Exception('Photo upload did not return any image URL. Please try again.');
       }
@@ -713,12 +774,12 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
               ),
               const SizedBox(height: 18),
 
-              // STEP 1: Mandatory Clothes Photos (HD)
+              // Category-wise Photos & Verification Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    '1. CLOTHES PHOTOS (MANDATORY)',
+                    'VERIFY CATEGORIES & UPLOAD PHOTOS',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -735,7 +796,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      _totalPhotos > 0 ? '$_totalPhotos/5 Added ✓' : 'Required',
+                      _totalPhotos > 0 ? '$_totalPhotos/12 Photos ✓' : 'Photos Required',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -746,96 +807,6 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _totalPhotos == 0
-                        ? const Color(0xFFFCA5A5)
-                        : const Color(0xFFE2E8F0),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Click clear photos of all clothes for Customer & Vendor verification.',
-                      style: TextStyle(fontSize: 12.5, color: Color(0xFF475569)),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _capturePhoto(ImageSource.camera),
-                            icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                            label: const Text('Click Photo'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryColor,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _capturePhoto(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_outlined, size: 18),
-                          label: const Text('Gallery'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF334155),
-                            side: const BorderSide(color: Color(0xFFCBD5E1)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_totalPhotos > 0) ...[
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 84,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: [
-                            ..._existingPhotoUrls.asMap().entries.map((entry) => _photoTile(
-                                  child: Image.network(entry.value, fit: BoxFit.cover),
-                                  onRemove: () => setState(() {
-                                    _existingPhotoUrls.removeAt(entry.key);
-                                  }),
-                                )),
-                            ..._localPhotoPaths.asMap().entries.map((entry) => _photoTile(
-                                  child: Image.file(File(entry.value), fit: BoxFit.cover),
-                                  onRemove: () => setState(() {
-                                    _localPhotoPaths.removeAt(entry.key);
-                                  }),
-                                )),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // STEP 2: Category & Exact Weight / Piece Verification
-              const Text(
-                '2. VERIFY CATEGORY WEIGHTS & PIECES',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF64748B),
-                  letterSpacing: 0.5,
-                ),
               ),
               const SizedBox(height: 8),
 
@@ -1172,6 +1143,97 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 onPressed: () => _openPieceItemPicker(cat),
                 icon: const Icon(Icons.add, size: 18),
                 label: const Text('Add Item'),
+              ),
+            ),
+          ],
+          const Divider(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${cat.name} Photos',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF334155),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: cat.photoCount > 0
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  cat.photoCount > 0 ? '${cat.photoCount} Added ✓' : 'Required',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: cat.photoCount > 0
+                        ? const Color(0xFF059669)
+                        : const Color(0xFFDC2626),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () => _captureCategoryPhoto(cat, ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                  label: const Text('Click Photo', style: TextStyle(fontSize: 12.5)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 9),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _captureCategoryPhoto(cat, ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_outlined, size: 16),
+                label: const Text('Gallery', style: TextStyle(fontSize: 12.5)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF334155),
+                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                  padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (cat.photoCount > 0) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 78,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  ...cat.existingPhotoUrls.asMap().entries.map((entry) => _photoTile(
+                        child: Image.network(entry.value, fit: BoxFit.cover),
+                        onRemove: () => setState(() {
+                          cat.existingPhotoUrls.removeAt(entry.key);
+                        }),
+                      )),
+                  ...cat.localPhotoPaths.asMap().entries.map((entry) => _photoTile(
+                        child: Image.file(File(entry.value), fit: BoxFit.cover),
+                        onRemove: () => setState(() {
+                          cat.localPhotoPaths.removeAt(entry.key);
+                        }),
+                      )),
+                ],
               ),
             ),
           ],
