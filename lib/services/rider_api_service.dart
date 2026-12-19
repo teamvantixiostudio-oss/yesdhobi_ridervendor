@@ -226,6 +226,14 @@ class RiderApiService {
     return await _client.post('/riders/me/orders/$orderId/collect-cod', {});
   }
 
+  Future<Map<String, dynamic>> createCodUpiQr(String orderId) async {
+    return await _client.post('/riders/me/orders/$orderId/cod-qr', {});
+  }
+
+  Future<Map<String, dynamic>> getCodUpiQrStatus(String orderId) async {
+    return await _client.get('/riders/me/orders/$orderId/cod-qr/status');
+  }
+
   /// "Arrived at location". Records the moment the rider reaches the doorstep
   /// (or the shop) so the customer's tracking screen and the admin panel stop
   /// guessing. Safe to call twice - the server replies `alreadyMarked`.
