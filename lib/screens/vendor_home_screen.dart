@@ -4,6 +4,7 @@ import 'package:yesdhobi_ridervendor/screens/vendor_active_orders_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_order_details_screen.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_services_rates_screen.dart';
 import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
+import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_notification_service.dart';
 import 'package:yesdhobi_ridervendor/screens/vendor_new_orders_screen.dart';
@@ -18,15 +19,16 @@ class VendorHomeScreen extends StatefulWidget {
   State<VendorHomeScreen> createState() => _VendorHomeScreenState();
 }
 
-class _VendorHomeScreenState extends State<VendorHomeScreen> {
+class _VendorHomeScreenState extends State<VendorHomeScreen>
+    with WidgetsBindingObserver {
   bool _isOpen = true;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     VendorOrderService.instance.getVendorProfile();
     // Polling lives in the service now so offers are tracked across screens
     VendorOrderService.instance.startPolling();
-    VendorOrderService.instance.incomingRequest.addListener(_onIncomingRequest);
     VendorNotificationService.instance.startListeningForVendorOrders();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AlarmPermissionHelper.ensureFullScreenPermissionPrompt(context);
@@ -34,19 +36,18 @@ class _VendorHomeScreenState extends State<VendorHomeScreen> {
   }
 
   @override
-  void dispose() {
-    VendorOrderService.instance.incomingRequest.removeListener(_onIncomingRequest);
-    VendorNotificationService.instance.stopListeningForVendorOrders();
-    super.dispose();
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      PartnerRealtimeService.instance.connect();
+      VendorOrderService.instance.fetchOrders();
+    }
   }
 
-  /// A rider has accepted a pickup and the order has been offered to us.
-  void _onIncomingRequest() {
-    final order = VendorOrderService.instance.incomingRequest.value;
-    if (order == null || !mounted) return;
-    VendorOrderService.instance.incomingRequest.value = null;
-
-    VendorNotificationService.instance.showIncomingDialogGlobally(order);
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    VendorNotificationService.instance.stopListeningForVendorOrders();
+    super.dispose();
   }
 
   @override

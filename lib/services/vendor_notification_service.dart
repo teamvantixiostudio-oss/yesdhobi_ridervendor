@@ -231,11 +231,14 @@ class VendorNotificationService with WidgetsBindingObserver {
   }
 
   void dismissIncomingByOrderId(String orderId) {
+    _processedOrderIds.remove(orderId);
+    VendorOrderService.instance.clearSeenRequest(orderId);
     final current = activeIncomingOrder.value;
     if (current == null ||
         (current.rawId != orderId && current.orderId != orderId)) {
       return;
     }
+    _processedOrderIds.remove(current.rawId ?? current.orderId);
     activeIncomingOrder.value = null;
     AlarmPermissionHelper.stopAlarmSound();
     try {

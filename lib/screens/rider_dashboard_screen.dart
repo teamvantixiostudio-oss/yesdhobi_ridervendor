@@ -9,6 +9,7 @@ import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 import 'package:yesdhobi_ridervendor/models/pickup_request_notification_model.dart';
 import 'package:yesdhobi_ridervendor/services/rider_notification_service.dart';
+import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/models/order_flow_model.dart';
 import 'package:yesdhobi_ridervendor/screens/portal_selection_screen.dart';
@@ -154,28 +155,43 @@ class _RiderDashboardScreenState extends State<RiderDashboardScreen>
     }
   }
 
-  void _startRiderLocationHeartbeat() {
-    _riderLocationTimer?.cancel();
-    _riderLocationTimer = Timer.periodic(const Duration(seconds: 12), (_) async {
-      if (!mounted || !RiderAuthService.instance.isOnline) return;
+  Future<void> _sendSilentHeartbeatTick() async {
+    if (!mounted || !RiderAuthService.instance.isOnline) return;
+    try {
+      PartnerRealtimeService.instance.connect();
+      Position? pos;
       try {
-        final pos = await Geolocator.getCurrentPosition(
+        pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 8),
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 6),
           ),
         );
+      } catch (_) {
+        pos = await Geolocator.getLastKnownPosition();
+      }
+      if (pos != null) {
         await RiderApiService.instance.updateLocation(pos.latitude, pos.longitude);
-        if (mounted) {
+        final nextText =
+            'Live GPS: ${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}';
+        if (mounted && _currentGpsStatusText != nextText) {
           setState(() {
-            _currentGpsStatusText =
-                'Live GPS: ${pos.latitude.toStringAsFixed(4)}, ${pos.longitude.toStringAsFixed(4)}';
+            _currentGpsStatusText = nextText;
           });
         }
-      } catch (e) {
-        debugPrint('Rider location heartbeat error: $e');
       }
-    });
+    } catch (e) {
+      debugPrint('Rider silent heartbeat note: $e');
+    }
+  }
+
+  void _startRiderLocationHeartbeat() {
+    _riderLocationTimer?.cancel();
+    _sendSilentHeartbeatTick();
+    _riderLocationTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _sendSilentHeartbeatTick(),
+    );
   }
 
   void _showLocationRequiredDialog({

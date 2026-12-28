@@ -175,8 +175,19 @@ class VendorOrderService {
   void startPolling({Duration every = const Duration(seconds: 3)}) {
     PartnerRealtimeService.instance.connect();
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(every, (_) => fetchOrders());
+    _pollTimer = Timer.periodic(every, (_) {
+      if (!PartnerRealtimeService.instance.isConnected) {
+        PartnerRealtimeService.instance.connect();
+      }
+      fetchOrders();
+    });
     fetchOrders();
+  }
+
+  void clearSeenRequest(String orderId) {
+    _seenRequestIds.remove(orderId);
+    _newRequests.removeWhere((o) => o.rawId == orderId || o.orderId == orderId);
+    orderUpdateNotifier.value++;
   }
 
   /// Called immediately when Socket.IO pushes a `vendor_request:new` offer,
@@ -187,7 +198,6 @@ class VendorOrderService {
       _seenRequestIds.add(key);
       _newRequests.removeWhere((o) => (o.rawId ?? o.orderId) == key);
       _newRequests.insert(0, order);
-      incomingRequest.value = order;
       VendorNotificationService.instance.triggerIncomingVendorOrder(order);
       orderUpdateNotifier.value++;
     }
@@ -214,7 +224,6 @@ class VendorOrderService {
       ..addAll(current);
     _firstFetchDone = true;
     if (arrival != null) {
-      incomingRequest.value = arrival;
       VendorNotificationService.instance.triggerIncomingVendorOrder(arrival);
     }
   }
