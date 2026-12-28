@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_logo.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_text_field.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
+import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/widgets/step_progress_bar.dart';
 import 'package:yesdhobi_ridervendor/models/rider_registration_model.dart';
 import 'package:yesdhobi_ridervendor/utils/registration_validators.dart';
@@ -371,8 +371,8 @@ class _RiderRegisterStep1ScreenState extends State<RiderRegisterStep1Screen> {
                       if (hasPhoto)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: Image.file(
-                            File(_model.profilePhotoPath!),
+                          child: PlatformImage(
+                            path: _model.profilePhotoPath!,
                             width: 48,
                             height: 48,
                             fit: BoxFit.cover,

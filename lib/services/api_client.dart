@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
@@ -264,9 +265,20 @@ class ApiClient {
       }
       request.headers['Accept'] = 'application/json';
       for (final path in batch) {
-        final file = File(path);
-        if (await file.exists()) {
-          request.files.add(await http.MultipartFile.fromPath('files', path));
+        if (kIsWeb || path.startsWith('blob:')) {
+          final bytesResp = await http.get(Uri.parse(path));
+          if (bytesResp.statusCode >= 200 && bytesResp.statusCode < 300) {
+            request.files.add(http.MultipartFile.fromBytes(
+              'files',
+              bytesResp.bodyBytes,
+              filename: 'photo_${DateTime.now().millisecondsSinceEpoch}.jpg',
+            ));
+          }
+        } else {
+          final file = File(path);
+          if (await file.exists()) {
+            request.files.add(await http.MultipartFile.fromPath('files', path));
+          }
         }
       }
       return request.send().timeout(const Duration(seconds: 30));

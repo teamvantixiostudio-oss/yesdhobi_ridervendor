@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_logo.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
+import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/screens/rider_dashboard_screen.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 
@@ -25,9 +25,8 @@ class SelfieConfirmationScreen extends StatelessWidget {
 
     // Upload selfie to backend in background
     try {
-      final file = File(imagePath);
-      if (file.existsSync()) {
-        final bytes = await file.readAsBytes();
+      final bytes = await readLocalFileBytes(imagePath);
+      if (bytes != null && bytes.isNotEmpty) {
         final base64Image = 'data:image/jpeg;base64,${base64Encode(bytes)}';
         await RiderApiService.instance.uploadSelfie(base64Image);
       }
@@ -54,7 +53,7 @@ class SelfieConfirmationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool fileExists = File(imagePath).existsSync();
+    final bool fileExists = localFileExists(imagePath);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -125,8 +124,8 @@ class SelfieConfirmationScreen extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: fileExists
-                        ? Image.file(
-                            File(imagePath),
+                        ? PlatformImage(
+                            path: imagePath,
                             fit: BoxFit.cover,
                           )
                         : const Center(

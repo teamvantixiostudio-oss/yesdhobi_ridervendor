@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/services/rider_auth_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_bottom_nav.dart';
+import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/screens/portal_selection_screen.dart';
 
 class RiderProfileScreen extends StatefulWidget {
@@ -114,16 +114,13 @@ class _RiderProfileScreenState extends State<RiderProfileScreen> {
 
   Widget _buildAvatarImage() {
     // 1. Check local selfie file from photo capture
-    if (_localSelfiePath != null && _localSelfiePath!.isNotEmpty) {
-      final file = File(_localSelfiePath!);
-      if (file.existsSync()) {
-        return Image.file(
-          file,
-          width: 84,
-          height: 84,
-          fit: BoxFit.cover,
-        );
-      }
+    if (localFileExists(_localSelfiePath)) {
+      return PlatformImage(
+        path: _localSelfiePath!,
+        width: 84,
+        height: 84,
+        fit: BoxFit.cover,
+      );
     }
 
     // 2. Check server-hosted avatar URL

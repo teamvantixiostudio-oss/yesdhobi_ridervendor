@@ -1,0 +1,17 @@
+{
+  "outputDirectory": "build/web",
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://api.yesdhobi.com/api/v1/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "https://api.yesdhobi.com/uploads/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

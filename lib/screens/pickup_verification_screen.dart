@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/models/order_flow_model.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_bottom_nav.dart';
+import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/screens/confirm_pickup_screen.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 
@@ -1228,7 +1228,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                         }),
                       )),
                   ...cat.localPhotoPaths.asMap().entries.map((entry) => _photoTile(
-                        child: Image.file(File(entry.value), fit: BoxFit.cover),
+                        child: PlatformImage(path: entry.value, fit: BoxFit.cover),
                         onRemove: () => setState(() {
                           cat.localPhotoPaths.removeAt(entry.key);
                         }),

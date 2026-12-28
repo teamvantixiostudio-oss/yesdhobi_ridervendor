@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:camera/camera.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
@@ -75,7 +76,7 @@ class _FrontCameraSelfieScreenState extends State<FrontCameraSelfieScreen>
         frontCamera,
         ResolutionPreset.high,
         enableAudio: false,
-        imageFormatGroup: Platform.isIOS
+        imageFormatGroup: !kIsWeb && Platform.isIOS
             ? ImageFormatGroup.bgra8888
             : ImageFormatGroup.jpeg,
       );

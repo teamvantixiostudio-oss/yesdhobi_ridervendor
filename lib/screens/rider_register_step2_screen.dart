@@ -1,10 +1,10 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:yesdhobi_ridervendor/theme.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_logo.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_text_field.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
+import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/widgets/step_progress_bar.dart';
 import 'package:yesdhobi_ridervendor/widgets/dashed_border_painter.dart';
 import 'package:yesdhobi_ridervendor/models/rider_registration_model.dart';
@@ -326,8 +326,8 @@ class _RiderRegisterStep2ScreenState extends State<RiderRegisterStep2Screen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Image.file(
-                                  File(_model.drivingLicensePhotoPath!),
+                                child: PlatformImage(
+                                  path: _model.drivingLicensePhotoPath!,
                                   height: 100,
                                   width: double.infinity,
                                   fit: BoxFit.cover,
