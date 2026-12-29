@@ -174,9 +174,12 @@ class _OrderChatScreenState extends State<OrderChatScreen> {
       );
       return;
     }
-    final uri = Uri.parse('tel:${number.replaceAll(RegExp(r'[^\d+]'), '')}');
+    final uri = Uri(scheme: 'tel', path: number.replaceAll(RegExp(r'[^\d+]'), ''));
     try {
-      if (await canLaunchUrl(uri)) await launchUrl(uri);
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
     } catch (e) {
       debugPrint('Could not start the call: $e');
     }

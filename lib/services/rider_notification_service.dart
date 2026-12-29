@@ -259,11 +259,11 @@ class RiderNotificationService with WidgetsBindingObserver {
 
       try {
         final requests = await RiderApiService.instance.getRiderRequests();
-        if (requests.isNotEmpty) {
-          final first = requests.first;
-          final model = PickupRequestNotificationModel.fromApiJson(first);
+        for (final raw in requests) {
+          final model = PickupRequestNotificationModel.fromApiJson(raw);
           if (!_processedRequestIds.contains(model.requestId) && !model.isExpired) {
             triggerIncomingPickup(model);
+            break;
           }
         }
       } catch (e) {

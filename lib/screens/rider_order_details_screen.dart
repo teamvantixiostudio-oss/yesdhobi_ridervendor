@@ -7,6 +7,7 @@ import 'package:yesdhobi_ridervendor/screens/confirm_vendor_dropoff_screen.dart'
 import 'package:yesdhobi_ridervendor/screens/confirm_pickup_screen.dart';
 import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_bottom_nav.dart';
+import 'package:yesdhobi_ridervendor/services/api_client.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 import 'package:yesdhobi_ridervendor/screens/order_chat_screen.dart';
 
@@ -329,7 +330,7 @@ class RiderOrderDetailsScreen extends StatelessWidget {
                           ),
                           child: IconButton(
                             icon: const Icon(Icons.phone_outlined, color: AppTheme.primaryColor),
-                            onPressed: () {},
+                            onPressed: () => _callCustomer(context, state),
                           ),
                         ),
                       ],
@@ -492,6 +493,66 @@ class RiderOrderDetailsScreen extends StatelessWidget {
       ),
       bottomNavigationBar: const AppBottomNav(currentIndex: 1),
     );
+  }
+
+  Future<void> _callCustomer(BuildContext context, OrderFlowState state) async {
+    String? phone = state.customerPhone;
+    bool callable = !phone.contains('*') &&
+        phone.replaceAll(RegExp(r'[^\d]'), '').length >= 10;
+    String? note;
+
+    final orderId = (state.rawOrderId != null && state.rawOrderId!.isNotEmpty)
+        ? state.rawOrderId!
+        : state.orderId.replaceAll('#', '').trim();
+
+    if (!callable && orderId.isNotEmpty) {
+      try {
+        final res = await ApiClient.instance.get('/chat/$orderId/contacts');
+        final contacts = res['contacts'];
+        if (contacts is List) {
+          for (final raw in contacts) {
+            if (raw is Map && raw['party']?.toString() == 'customer') {
+              phone = raw['phone']?.toString();
+              callable = raw['callable'] == true;
+              note = raw['note']?.toString();
+              break;
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('Could not fetch customer contact: $e');
+      }
+    }
+
+    final clean = (phone ?? '').replaceAll(RegExp(r'[^\d+]'), '');
+    if (!callable || clean.length < 10) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(note ?? 'Calling is not available at this stage of the order.'),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+      return;
+    }
+
+    final uri = Uri(scheme: 'tel', path: clean);
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.platformDefault);
+      }
+    } catch (e) {
+      debugPrint('Could not launch phone dialer: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open Phone app.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _launchGoogleMaps(

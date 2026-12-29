@@ -179,19 +179,17 @@ class _RiderRegisterStep3ScreenState extends State<RiderRegisterStep3Screen> {
       } catch (e) {
         debugPrint('Rider backend onboarding note: $e');
         final err = e.toString().replaceAll('Exception:', '').trim();
-        if (!err.toLowerCase().contains('already exists')) {
-          if (!mounted) return;
-          setState(() => _isSubmitting = false);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(err.isNotEmpty ? err : 'Registration failed. Please check your details.'),
-              backgroundColor: const Color(0xFFEF4444),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-          );
-          return;
-        }
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(err.isNotEmpty ? err : 'Registration failed. Please check your details.'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+        return;
       }
 
       RiderAuthService.instance.submitDocumentsAndBank(

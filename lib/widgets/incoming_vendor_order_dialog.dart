@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:yesdhobi_ridervendor/models/vendor_order_model.dart';
+import 'package:yesdhobi_ridervendor/services/alarm_permission_helper.dart';
 import 'package:yesdhobi_ridervendor/services/vendor_order_service.dart';
 
 class IncomingVendorOrderDialog extends StatefulWidget {
@@ -114,6 +115,7 @@ class _IncomingVendorOrderDialogState extends State<IncomingVendorOrderDialog>
     if (_isExpired || _isSubmitting) return;
     setState(() => _isSubmitting = true);
     _timer?.cancel();
+    AlarmPermissionHelper.stopAlarmSound();
 
     try {
       await VendorOrderService.instance.acceptNewRequest(widget.order);
@@ -129,17 +131,29 @@ class _IncomingVendorOrderDialogState extends State<IncomingVendorOrderDialog>
         );
       }
     } catch (e) {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-        final err = e.toString().replaceAll('Exception:', '').trim();
+      if (!mounted) return;
+      final err = e.toString().replaceAll('Exception:', '').trim();
+      if (err.toLowerCase().contains('already accepted')) {
+        VendorOrderService.instance.fetchOrders();
+        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(err.isNotEmpty ? err : 'Unable to accept order.'),
-            backgroundColor: const Color(0xFFDC2626),
+            content: Text('Order ${widget.order.orderId} Accepted! Moved to In Progress.'),
+            backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
+        return;
       }
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err.isNotEmpty ? err : 'Unable to accept order.'),
+          backgroundColor: const Color(0xFFDC2626),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

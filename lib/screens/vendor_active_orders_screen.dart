@@ -51,7 +51,7 @@ class _VendorActiveOrdersScreenState extends State<VendorActiveOrdersScreen> {
   String _getEstTime(VendorOrderModel order) {
     if (order.isCompleted) return 'Delivered & Handover Complete';
     if (order.isRiderBooked) {
-      return 'Out with Rider ${order.assignedRiderName ?? "Zack Colah"}';
+      return 'Out with Rider ${order.assignedRiderName ?? "Assigned Rider"}';
     }
     if (order.isPackaged) return 'Ready for Rider Pickup';
     return 'Est: 2 hrs remaining';

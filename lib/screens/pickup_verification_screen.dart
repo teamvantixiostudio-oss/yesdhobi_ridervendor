@@ -33,6 +33,7 @@ class _VerifiedCategory {
   final String rateUnit;
   final double rate;
   double weightKg;
+  int kgItemsCount = 0;
   final List<_PieceEntry> items;
   final List<String> checklistLabels;
   final List<String> existingPhotoUrls;
@@ -56,6 +57,14 @@ class _VerifiedCategory {
 
   bool get isKg => rateUnit.toUpperCase() == 'KG';
   int get photoCount => existingPhotoUrls.length + localPhotoPaths.length;
+
+  /// Dynamic per-category photo allowance matching the number of items in this category.
+  int get maxPhotos {
+    final count = isKg
+        ? kgItemsCount
+        : items.fold<int>(0, (sum, i) => sum + i.quantity);
+    return count > 0 ? count : 1;
+  }
 
   double get subtotal {
     if (isKg) return weightKg * rate;
@@ -202,6 +211,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
       }
 
       if (existingCat.isKg) {
+        existingCat.kgItemsCount += qty;
         existingCat.checklistLabels.add('$itemName x$qty');
       } else if (itemCode.isNotEmpty) {
         final existingPiece = existingCat.items.where((i) => i.code == itemCode).firstOrNull;
@@ -298,19 +308,11 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
   }
 
   Future<void> _captureCategoryPhoto(_VerifiedCategory cat, ImageSource source) async {
-    if (_totalPhotos >= 12) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Maximum 12 clothes photos allowed per order.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-    if (cat.photoCount >= 5) {
+    final catMax = cat.maxPhotos;
+    if (cat.photoCount >= catMax) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Maximum 5 photos allowed for ${cat.name}.'),
+          content: Text('$catMax/$catMax photos already added for ${cat.name}.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -482,6 +484,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     final catPhotos = _activeCategories.fold<int>(0, (sum, c) => sum + c.photoCount);
     return catPhotos + _existingPhotoUrls.length + _localPhotoPaths.length;
   }
+
+  int get _maxTotalPhotos =>
+      _activeCategories.fold<int>(0, (sum, c) => sum + c.maxPhotos);
 
   Future<void> _submitVerificationAndProceed() async {
     if (_submitting) return;
@@ -800,7 +805,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      _totalPhotos > 0 ? '$_totalPhotos/12 Photos ✓' : 'Photos Required',
+                      _totalPhotos > 0
+                          ? '$_totalPhotos/${_maxTotalPhotos > 0 ? _maxTotalPhotos : _totalPhotos} Photos ✓'
+                          : 'Photos Required',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -1171,7 +1178,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  cat.photoCount > 0 ? '${cat.photoCount} Added ✓' : 'Required',
+                  cat.photoCount > 0
+                      ? '${cat.photoCount}/${cat.maxPhotos} Added ✓'
+                      : '0/${cat.maxPhotos} Required',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,

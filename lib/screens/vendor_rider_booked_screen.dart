@@ -40,7 +40,7 @@ class _VendorRiderBookedScreenState extends State<VendorRiderBookedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final riderName = _order.assignedRiderName ?? 'Zack Colah';
+    final riderName = _order.assignedRiderName ?? 'Assigned Rider';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),

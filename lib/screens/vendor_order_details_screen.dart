@@ -43,6 +43,20 @@ class _VendorOrderDetailsScreenState extends State<VendorOrderDetailsScreen> {
           itemsDescription: '6 Items • Premium Wash & Iron',
         );
     _syncLatestOrder();
+    VendorOrderService.instance.orderUpdateNotifier.addListener(_onServiceOrderUpdated);
+  }
+
+  void _onServiceOrderUpdated() {
+    final updated = VendorOrderService.instance.getOrderById(widget.orderId);
+    if (updated != null && mounted) {
+      setState(() => _order = updated);
+    }
+  }
+
+  @override
+  void dispose() {
+    VendorOrderService.instance.orderUpdateNotifier.removeListener(_onServiceOrderUpdated);
+    super.dispose();
   }
 
   Future<void> _syncLatestOrder() async {
@@ -677,7 +691,7 @@ class _VendorOrderDetailsScreenState extends State<VendorOrderDetailsScreen> {
                     _buildTrackerStep(
                       title: 'Picked by Rider',
                       subtitle: _order.isRiderBooked
-                          ? 'Assigned to ${_order.assignedRiderName ?? "Zack Colah"}'
+                          ? 'Assigned to ${_order.assignedRiderName ?? "Assigned Rider"}'
                           : 'Not assigned',
                       stepState: _order.isRiderBooked
                           ? TrackerStepState.active

@@ -378,12 +378,13 @@ class VendorOrderService {
       debugPrint('Error accepting order on backend: $e');
       rethrow;
     }
-    _newRequests.removeWhere((o) => o.orderId == order.orderId);
-    if (!_orders.any((o) => o.orderId == order.orderId)) {
+    _newRequests.removeWhere((o) => o.orderId == order.orderId || o.rawId == targetId);
+    _seenRequestIds.remove(targetId);
+    if (!_orders.any((o) => o.orderId == order.orderId || o.rawId == targetId)) {
       _orders.insert(0, order);
     }
     orderUpdateNotifier.value++;
-    await fetchOrders();
+    unawaited(fetchOrders());
   }
 
   Future<void> rejectNewRequest(String orderId, {String? reason}) async {

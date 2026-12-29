@@ -111,9 +111,26 @@ class VendorOrderModel {
     final bool isPackaged = status == 'READY' || status == 'OUT_FOR_DELIVERY' || status == 'DELIVERED';
     final bool isRiderBooked = json['deliveryRiderId'] != null || json['deliveryRider'] != null || status == 'OUT_FOR_DELIVERY' || status == 'DELIVERED';
     final bool isCompleted = status == 'DELIVERED';
-    final rider = json['deliveryRider'] as Map<String, dynamic>?;
-    final riderUser = rider?['user'] as Map<String, dynamic>?;
-    final riderName = riderUser?['name']?.toString() ?? json['deliveryRider']?['name']?.toString();
+
+    String? extractRiderName(dynamic raw) {
+      if (raw is! Map) return null;
+      final user = raw['user'];
+      if (user is Map && user['name'] != null && user['name'].toString().trim().isNotEmpty) {
+        return user['name'].toString().trim();
+      }
+      if (raw['name'] != null && raw['name'].toString().trim().isNotEmpty) {
+        return raw['name'].toString().trim();
+      }
+      return null;
+    }
+
+    final pickupRiderName = extractRiderName(json['pickupRider']);
+    final deliveryRiderName = extractRiderName(json['deliveryRider']);
+    final activeRiderName = extractRiderName(json['rider']);
+    final bool isDeliveryLeg = status == 'READY' || status == 'OUT_FOR_DELIVERY' || status == 'DELIVERED';
+    final riderName = isDeliveryLeg
+        ? (deliveryRiderName ?? activeRiderName)
+        : (pickupRiderName ?? activeRiderName ?? deliveryRiderName);
 
     final address = json['address'] as Map<String, dynamic>?;
     final dropAddr = address != null
