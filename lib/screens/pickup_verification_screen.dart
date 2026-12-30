@@ -6,6 +6,7 @@ import 'package:yesdhobi_ridervendor/widgets/custom_back_button.dart';
 import 'package:yesdhobi_ridervendor/widgets/app_bottom_nav.dart';
 import 'package:yesdhobi_ridervendor/widgets/platform_image.dart';
 import 'package:yesdhobi_ridervendor/screens/confirm_pickup_screen.dart';
+import 'package:yesdhobi_ridervendor/services/partner_realtime_service.dart';
 import 'package:yesdhobi_ridervendor/services/rider_api_service.dart';
 
 class _PieceEntry {
@@ -123,15 +124,70 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     _existingPhotoUrls.addAll(_orderState.pickupPhotos);
     _seedCategoriesFromOrderState();
     _loadLiveOrderAndCatalog();
+    PartnerRealtimeService.instance.riderOrderUpdateNotifier.addListener(_onRealtimeOrderUpdated);
   }
 
   @override
   void dispose() {
+    PartnerRealtimeService.instance.riderOrderUpdateNotifier.removeListener(_onRealtimeOrderUpdated);
     _noteController.dispose();
     for (final c in _weightControllers.values) {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _onRealtimeOrderUpdated() async {
+    final id = _targetOrderId();
+    if (id.isEmpty || !mounted) return;
+    try {
+      final freshOrder = await RiderApiService.instance.getRiderOrderDetails(id);
+      if (freshOrder.isEmpty || !mounted) return;
+      final parsed = OrderFlowState.fromApiJson(freshOrder);
+      final prevMax = _maxTotalPhotos;
+
+      // Save current local photos & weights before re-seeding
+      final savedLocalPhotos = <String, List<String>>{};
+      final savedExistingPhotos = <String, List<String>>{};
+      final savedWeights = <String, double>{};
+      for (final c in _activeCategories) {
+        savedLocalPhotos[c.code] = List<String>.from(c.localPhotoPaths);
+        savedExistingPhotos[c.code] = List<String>.from(c.existingPhotoUrls);
+        if (c.isKg) savedWeights[c.code] = c.weightKg;
+      }
+
+      setState(() {
+        _orderState = parsed;
+        _seedCategoriesFromOrderState();
+        for (final c in _activeCategories) {
+          final local = savedLocalPhotos[c.code];
+          if (local != null && local.isNotEmpty) {
+            c.localPhotoPaths
+              ..clear()
+              ..addAll(local);
+          }
+          final existing = savedExistingPhotos[c.code];
+          if (existing != null && existing.isNotEmpty) {
+            for (final u in existing) {
+              if (!c.existingPhotoUrls.contains(u)) c.existingPhotoUrls.add(u);
+            }
+          }
+          if (c.isKg && savedWeights.containsKey(c.code)) {
+            c.weightKg = savedWeights[c.code]!;
+          }
+        }
+      });
+
+      if (_maxTotalPhotos > prevMax && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Order updated: $_maxTotalPhotos items total — photo allowance updated!'),
+            backgroundColor: const Color(0xFF0284C7),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   String _targetOrderId() {

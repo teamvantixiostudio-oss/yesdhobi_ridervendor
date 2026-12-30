@@ -19,6 +19,7 @@ class PartnerRealtimeService {
   io.Socket? _socket;
   String? _connectedToken;
   bool _isConnected = false;
+  final ValueNotifier<int> riderOrderUpdateNotifier = ValueNotifier<int>(0);
 
   bool get isConnected => _isConnected;
 
@@ -118,6 +119,8 @@ class PartnerRealtimeService {
     socket.on('order:updated', (_) {
       if (ApiClient.instance.activeRole == 'VENDOR') {
         VendorOrderService.instance.fetchOrders();
+      } else {
+        riderOrderUpdateNotifier.value++;
       }
     });
 
